@@ -10,15 +10,15 @@ ConditionPathExists=/etc/pia.conf
 User=pia
 EnvironmentFile=/etc/pia.conf
 Type=oneshot
-ExecStart=/usr/local/bin/pia-setup-tunnel --if-name %I --netdev-file="output=/var/cache/pia/%I.netdev,mode=0440" --network-file="output=/var/cache/pia/%I.network,mode=0440"
-ExecStartPost=+/usr/local/bin/pia-setup-tunnel --from-cache --if-name %I --netdev-file=group=systemd-network,mode=0440 --network-file=mode=0444
-ExecStartPost=-/usr/bin/ip link set down dev %I
-ExecStartPost=-/usr/bin/ip link del %I
+ExecStart=/usr/local/bin/pia-setup-tunnel --if-name %i --netdev-file="output=/var/cache/pia/%i.netdev,mode=0440" --network-file="output=/var/cache/pia/%i.network,mode=0440"
+ExecStartPost=+/usr/local/bin/pia-setup-tunnel --from-cache --if-name %i --netdev-file=group=systemd-network,mode=0440 --network-file=mode=0444
+ExecStartPost=-/usr/bin/ip link set down dev %i
+ExecStartPost=-/usr/bin/ip link del %i
 ExecStartPost=+/usr/bin/networkctl reload
-ExecStartPost=+/usr/bin/networkctl reconfigure %I
-ExecStartPost=+/usr/bin/networkctl up %I
+ExecStartPost=+/usr/bin/networkctl reconfigure %i
+ExecStartPost=+/usr/bin/networkctl up %i
 ExecStartPost=/usr/bin/sleep 10
-ExecStartPost=-+/usr/local/bin/pia-portforward --if-name %I
+ExecStartPost=-+/usr/local/bin/pia-portforward --if-name %i
 
 # Filesystem
 ProtectSystem=strict

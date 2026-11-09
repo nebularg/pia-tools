@@ -1,10 +1,10 @@
 [Unit]
 Description=Refresh PIA port forward assignment on %I
 ConditionFileIsExecutable=/usr/local/bin/pia-portforward
-ConditionFileNotEmpty=/var/cache/pia/%I.json
+ConditionFileNotEmpty=/var/cache/pia/%i.json
 ConditionPathExists=/etc/pia.conf
 
 [Service]
 EnvironmentFile=/etc/pia.conf
 Type=oneshot
-ExecStart=/usr/local/bin/pia-portforward --if-name %I --refresh
+ExecStart=/usr/local/bin/pia-portforward --if-name %i --refresh
