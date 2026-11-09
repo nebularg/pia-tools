@@ -5,11 +5,18 @@ import (
 	"crypto/x509"
 	"encoding/json"
 	"encoding/pem"
+	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"sync"
+	"time"
 )
+
+// serverTimeout bounds requests to a WireGuard server, which hang when the
+// tunnel is not passing traffic.
+const serverTimeout = 30 * time.Second
 
 type Server struct {
 	Ip string `json:"ip"`
@@ -93,8 +100,11 @@ iyd1Fzx0yujuiXDROLhISLQDRjVVAvawrAtLZWYK31bY7KlezPlQnl/D9Asxe85l
 	return pool
 })
 
+// doRequest sends req to a WireGuard server. Since the query string of such a
+// request carries secrets, it is left out of any error returned.
 func doRequest(req *http.Request, server_name string) (*http.Response, error) {
 	c := &http.Client{
+		Timeout: serverTimeout,
 		Transport: &http.Transport{
 			TLSClientConfig: &tls.Config{
 				ServerName: server_name,
@@ -102,7 +112,14 @@ func doRequest(req *http.Request, server_name string) (*http.Response, error) {
 			},
 		},
 	}
-	return c.Do(req)
+	resp, err := c.Do(req)
+	var uerr *url.Error
+	if errors.As(err, &uerr) {
+		u := *req.URL
+		u.RawQuery = ""
+		uerr.URL = u.String()
+	}
+	return resp, err
 }
 
 // Activate registers the tunnel's public key with its WireGuard server,
