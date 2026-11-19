@@ -486,7 +486,7 @@ This command must be executed after the tunnel is active.
 | `--username string`              | PIA_USERNAME           | _none_  | Used to get a new authentication token, if expired.                     |
 | `--password string`              | PIA_PASSWORD           | _none_  | ibid                                                                    |
 | `--if-name string`               | _n/a_                  | `pia`   | Interface name associated with the active PIA tunnel                    |
-| `--refresh`                      | _n/a_                  | _unset_ | Don't get a new port forwarding assignment, just refresh the active one |
+| `--refresh`                      | _n/a_                  | _unset_ | Refresh the cached assignment; request a new one if missing or expired  |
 | `--script-dir path`, `-s path`   | PF_SCRIPT_DIR          | _none_  | Directory of executables to run after the port is bound (see below)     |
 
 #### Example Usage
@@ -510,6 +510,9 @@ export PIA_PASSWORD=pass
 
 pia-portforward --if-name pia --refresh
 ```
+
+If the cached port forward assignment is missing, incomplete or expired, a new
+one is requested instead, and scripts see the port change as usual.
 
 __Run custom scripts.__ With `--script-dir` (or `-s`), each executable file in
 the directory is run, in name order, after the port is bound. Scripts are run

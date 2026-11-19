@@ -22,7 +22,7 @@ type CLI struct {
 	Username string `short:"u" name:"username" env:"PIA_USERNAME" help:"PIA username (required if token expired)."`
 	Password string `short:"p" name:"password" env:"PIA_PASSWORD" help:"PIA password (required if token expired)."`
 
-	Refresh bool `short:"r" name:"refresh" help:"Refresh cached port assignment rather than requesting a new one."`
+	Refresh bool `short:"r" name:"refresh" help:"Refresh the cached port assignment, requesting a new one if missing or expired."`
 
 	ScriptDir string `short:"s" name:"script-dir" env:"PF_SCRIPT_DIR" type:"existingdir" help:"Directory of executables to run, in name order, after the port is bound, with tunnel and port forward details in PIA_* environment variables."`
 
@@ -195,7 +195,8 @@ func runScripts(dir string, tun *pia.Tunnel, prevPort int) []string {
 }
 
 // forwardPort ensures we have a valid token, requests a new port forward
-// assignment unless refresh is set and there is one to refresh, and binds it.
+// assignment unless refresh is set and there is a valid one to refresh, and
+// binds it.
 func forwardPort(tun *pia.Tunnel, username, password string, refresh bool) error {
 	// ensure our token is still valid, if not grab a new one
 	if !tun.Token.Valid() {
@@ -209,8 +210,9 @@ func forwardPort(tun *pia.Tunnel, username, password string, refresh bool) error
 		tun.Token = token
 	}
 
-	// request new port unless refresh, or if a previous failure cleared it
-	if !refresh || tun.PFSig.Signature == "" {
+	// request new port unless refresh, or if the assignment has expired or a
+	// previous failure cleared it
+	if !refresh || !tun.PFSig.Valid() {
 		if err := tun.NewPFSig(); err != nil {
 			return fmt.Errorf("could not get port forwarding signature: %w", err)
 		}
