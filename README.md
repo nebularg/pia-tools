@@ -351,6 +351,11 @@ repository provides two primary command-line utilities:
 These are designed to work together for configuring and maintaining a PIA
 WireGuard tunnel and optional port forwarding.
 
+HTTP requests time out after 30 seconds, including reading the response. The
+included systemd units also set `TimeoutStartSec=5min` for the tunnel reset and
+port forward refresh services, so that a stalled command, lock wait or script
+can't block a oneshot service indefinitely.
+
 Additionally, `pia-listregions` simply downloads and lists the available regions
 as discussed above. With `--pf` (or `-f`), only regions that support port
 forwarding are listed, and with `--geo` (or `-g`), only [geo-located

@@ -13,9 +13,13 @@ import (
 	"time"
 )
 
-// serverTimeout bounds requests to a WireGuard server, which hang when the
-// tunnel is not passing traffic.
-const serverTimeout = 30 * time.Second
+// requestTimeout bounds HTTP requests, including reading the response body.
+// Requests to a WireGuard server in particular hang when the tunnel is not
+// passing traffic.
+const requestTimeout = 30 * time.Second
+
+// httpClient is for requests to PIA's public API.
+var httpClient = &http.Client{Timeout: requestTimeout}
 
 type Server struct {
 	Ip string `json:"ip"`
@@ -103,7 +107,7 @@ iyd1Fzx0yujuiXDROLhISLQDRjVVAvawrAtLZWYK31bY7KlezPlQnl/D9Asxe85l
 // request carries secrets, it is left out of any error returned.
 func doRequest(req *http.Request, server_name string) (*http.Response, error) {
 	c := &http.Client{
-		Timeout: serverTimeout,
+		Timeout: requestTimeout,
 		Transport: &http.Transport{
 			TLSClientConfig: &tls.Config{
 				ServerName: server_name,

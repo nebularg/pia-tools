@@ -28,7 +28,7 @@ func NewToken(username string, password string) (Token, error) {
 		return Token{}, err
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := httpClient.Do(req)
 	if err != nil {
 		return Token{}, err
 	}

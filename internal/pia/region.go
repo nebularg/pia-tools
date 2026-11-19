@@ -91,7 +91,7 @@ func RegionsWithLatency() ([]Region, error) {
 
 func Regions() ([]Region, error) {
 	const pia_url_servers = "https://serverlist.piaservers.net/vpninfo/servers/v6"
-	resp, err := http.Get(pia_url_servers)
+	resp, err := httpClient.Get(pia_url_servers)
 	if err != nil {
 		return nil, err
 	}

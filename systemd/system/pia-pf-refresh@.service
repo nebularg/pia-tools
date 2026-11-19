@@ -7,4 +7,5 @@ ConditionPathExists=/etc/pia.conf
 [Service]
 EnvironmentFile=/etc/pia.conf
 Type=oneshot
+TimeoutStartSec=5min
 ExecStart=/usr/local/bin/pia-portforward --if-name %i --refresh
