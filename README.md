@@ -34,6 +34,11 @@ experimenting with routing.
 - The cache contains WireGuard private keys and PIA API auth material (e.g.,
   tokens/port-forward signatures). Treat it as sensitive.
 
+- Cache files are replaced atomically, and updates to each interface's cache are
+  serialized using `<interface>.lock` in the cache directory. Locks are released
+  when a command exits, but the lock files remain on disk; do not remove them
+  while commands are running.
+
 - A new WireGuard keypair is generated each time the tunnel is (re-)established.
 
 - The tools read PIA username/password (from flags or the environment) but do

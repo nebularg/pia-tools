@@ -223,39 +223,54 @@ func forwardPort(tun *pia.Tunnel, username, password string, refresh bool) error
 	return nil
 }
 
+// updateCache forwards the port of the cached tunnel and saves the result,
+// holding the cache lock throughout, so that pia-setup-tunnel can't replace
+// the cache in the meantime. It returns the tunnel, the port forwarded on the
+// previous run, and a description of each failure. Without a cached tunnel
+// there is no port to forward and nothing to cache, and a tunnel with status
+// ERROR and port 0 is returned.
+func updateCache(cli *CLI) (tun *pia.Tunnel, prevPort int, failed []string) {
+	noCache := func(err error) (*pia.Tunnel, int, []string) {
+		return &pia.Tunnel{Interface: cli.IfName, Status: "ERROR", Message: err.Error()}, 0, []string{"cache"}
+	}
+
+	lock, err := pia.LockCache(cli.CacheDir, cli.IfName)
+	if err != nil {
+		log.Printf("Could not lock cache: %v", err)
+		return noCache(err)
+	}
+	defer lock.Close()
+
+	tun, err = pia.ReadCache(cli.CacheDir, cli.IfName)
+	if err != nil {
+		log.Printf("Could not read cache: %v", err)
+		return noCache(err)
+	}
+	prevPort = tun.PFSig.Port
+
+	// on failure, cache port 0, so that scripts see the port change to 0 and
+	// then no further change while failures continue
+	if err := forwardPort(tun, cli.Username, cli.Password, cli.Refresh); err != nil {
+		log.Printf("Could not forward port: %v", err)
+		failed = append(failed, "port forwarding")
+		tun.PFSig = pia.PortForwardSig{}
+		tun.Status = "ERROR"
+		tun.Message = err.Error()
+	}
+	if err := tun.SaveCache(cli.CacheDir); err != nil {
+		log.Printf("Could not save cache: %v", err)
+		failed = append(failed, "cache")
+	}
+	return tun, prevPort, failed
+}
+
 func main() {
 	var cli CLI
 	kong.Parse(&cli, kong.Name("pia-portforward"))
 
-	var failed []string
-
-	// grab the cached tunnel info. Without it there is no port to forward and
-	// nothing to cache, but scripts are still run, with port 0
-	tun, err := pia.ReadCache(cli.CacheDir, cli.IfName)
-	cached := err == nil
-	if !cached {
-		log.Printf("Could not read cache: %v", err)
-		failed = append(failed, "cache")
-		tun = &pia.Tunnel{Interface: cli.IfName, Status: "ERROR", Message: err.Error()}
-	}
-	prevPort := tun.PFSig.Port
-
-	if cached {
-		// on failure, cache port 0, so that scripts see the port change to 0
-		// and then no further change while failures continue
-		if err := forwardPort(tun, cli.Username, cli.Password, cli.Refresh); err != nil {
-			log.Printf("Could not forward port: %v", err)
-			failed = append(failed, "port forwarding")
-			tun.PFSig = pia.PortForwardSig{}
-			tun.Status = "ERROR"
-			tun.Message = err.Error()
-		}
-		// save before running scripts, so a script that hangs can't lose it
-		if err := tun.SaveCache(cli.CacheDir); err != nil {
-			log.Printf("Could not save cache: %v", err)
-			failed = append(failed, "cache")
-		}
-	}
+	// the cache is saved and unlocked before running scripts, so that a
+	// script that hangs can neither lose it nor block pia-setup-tunnel
+	tun, prevPort, failed := updateCache(&cli)
 
 	fmt.Printf("%s: %s (Port = %d)\n", tun.Status, tun.Message, tun.PFSig.Port)
 

@@ -161,9 +161,21 @@ func setupTunnel(cli *CLI, reg *pia.Region, token pia.Token, dip *pia.DedicatedI
 
 	// Only replace the cached tunnel once setup has succeeded, so that a
 	// failure doesn't wipe out a working configuration
-	if err := tun.SaveCache(cli.CacheDir); err != nil {
-		log.Panicf("Could not save cache: %v", err)
-	}
+	saveCache(cli.CacheDir, tun)
 
 	fmt.Println(tun.Status)
+}
+
+// saveCache saves the tunnel to the cache, under the cache lock, so that it
+// can't be overwritten by a pia-portforward run that read the previous one.
+// Nothing here reads the cache, so the lock is needed only while saving.
+func saveCache(cacheDir string, tun *pia.Tunnel) {
+	lock, err := pia.LockCache(cacheDir, tun.Interface)
+	if err != nil {
+		log.Panicf("Could not lock cache: %v", err)
+	}
+	defer lock.Close()
+	if err := tun.SaveCache(cacheDir); err != nil {
+		log.Panicf("Could not save cache: %v", err)
+	}
 }
