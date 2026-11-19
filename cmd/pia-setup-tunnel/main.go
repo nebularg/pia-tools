@@ -137,16 +137,15 @@ func main() {
 		}
 	}
 
+	setupTunnel(&cli, reg, token, dip)
+}
+
+func setupTunnel(cli *CLI, reg *pia.Region, token pia.Token, dip *pia.DedicatedIP) {
 	// Create a Tunnel struct and populate it with fresh WG keys, the access
 	// token, and the dedicated IP, if any
 	tun := pia.NewTunnel(reg, cli.IfName)
 	tun.Token = token
 	tun.DedicatedIP = dip
-	defer func() {
-		if err := tun.SaveCache(cli.CacheDir); err != nil {
-			log.Panicf("Could not save cache: %v", err)
-		}
-	}()
 	if err := genKeypair(tun, cli.WGBinary); err != nil {
 		log.Panicf("Could not generate keypair: %v", err)
 	}
@@ -159,6 +158,12 @@ func main() {
 
 	// Finally, populate the templates
 	writeFiles(cli.NetdevFile, cli.NetworkFile, tun)
+
+	// Only replace the cached tunnel once setup has succeeded, so that a
+	// failure doesn't wipe out a working configuration
+	if err := tun.SaveCache(cli.CacheDir); err != nil {
+		log.Panicf("Could not save cache: %v", err)
+	}
 
 	fmt.Println(tun.Status)
 }
