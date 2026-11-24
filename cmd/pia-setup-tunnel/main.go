@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"github.com/alecthomas/kong"
-	"github.com/jdelkins/pia-tools/internal/fileops"
-	"github.com/jdelkins/pia-tools/internal/pia"
+	"github.com/nebularg/pia-tools/internal/fileops"
+	"github.com/nebularg/pia-tools/internal/pia"
 )
 
 type FileArgument map[string]string

@@ -9,8 +9,8 @@ Assumes:
 - You use **systemd-networkd** for your network stack
 - You have installed the accompanying go tools:
 
-        $ GOBIN=/usr/local/bin go install github.com/jdelkins/pia-tools/cmd/pia-setup-tunnel@latest
-        $ GOBIN=/usr/local/bin go install github.com/jdelkins/pia-tools/cmd/pia-portforward@latest
+        $ GOBIN=/usr/local/bin go install github.com/nebularg/pia-tools/cmd/pia-setup-tunnel@latest
+        $ GOBIN=/usr/local/bin go install github.com/nebularg/pia-tools/cmd/pia-portforward@latest
 
 [PIA]: https://privateinternetaccess.com
 
@@ -20,7 +20,7 @@ Assumes:
 
     <pre><code>
     $ <i>repo</i>=~/Code/pia-tools
-    $ git clone https://github.com/jdelkins/pia-tools $<i>repo</i>
+    $ git clone https://github.com/nebularg/pia-tools $<i>repo</i>
     $ ln -s $<i>repo</i>/systemd/system/*.{timer,service} /etc/systemd/system/
     $ cp $<i>repo</i>/systemd/network/*.tmpl /etc/systemd/network/
     $ cp $<i>repo</i>/systemd/pia.conf /etc/pia.conf
@@ -35,7 +35,7 @@ Assumes:
 
    To use the `pia-listregions` tool, install then run it like this:
 
-        $ GOBIN=/usr/local/bin go install github.com/jdelkins/pia-tools/cmd/pia-listregions@latest
+        $ GOBIN=/usr/local/bin go install github.com/nebularg/pia-tools/cmd/pia-listregions@latest
         $ /usr/local/bin/pia-listregions
         ID                    NAME                                LATENCY    GEO?  PF?
         ==============        =======================             =========  ====  ===

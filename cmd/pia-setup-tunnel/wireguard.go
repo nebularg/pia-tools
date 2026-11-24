@@ -6,7 +6,7 @@ import (
 	"os/exec"
 	"strings"
 
-	"github.com/jdelkins/pia-tools/internal/pia"
+	"github.com/nebularg/pia-tools/internal/pia"
 )
 
 func genKeypair(tun *pia.Tunnel, wg_binary string) error {

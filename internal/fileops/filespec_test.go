@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jdelkins/pia-tools/internal/pia"
+	"github.com/nebularg/pia-tools/internal/pia"
 )
 
 func TestParse(t *testing.T) {

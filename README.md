@@ -1,5 +1,9 @@
 # pia-tools
 
+> **Note:** This is a fork of
+> [jdelkins/pia-tools](https://github.com/jdelkins/pia-tools). Most of the
+> changes made in this fork were developed with AI assistance.
+
 A suite of tools for establishing a [WireGuard][wireguard] tunnel to [Private
 Internet Access][PIA] on Linux using [systemd-networkd][], based on [PIA’s REST
 API](https://github.com/pia-foss/manual-connections). It can also manage PIA’s
@@ -159,8 +163,8 @@ it, but currently neither do.
    install somewhere else, you'll have to edit the `pia-reset-tunnel@.service` and
    `pia-pf-refresh@.service` units after you install them in step 5 below.
 
-       sudo env GOBIN=/usr/local/bin go install github.com/jdelkins/pia-tools/cmd/pia-setup-tunnel@latest
-       sudo env GOBIN=/usr/local/bin go install github.com/jdelkins/pia-tools/cmd/pia-listregions@latest   # optional
+       sudo env GOBIN=/usr/local/bin go install github.com/nebularg/pia-tools/cmd/pia-setup-tunnel@latest
+       sudo env GOBIN=/usr/local/bin go install github.com/nebularg/pia-tools/cmd/pia-listregions@latest   # optional
 
 2. The next steps assume you want the interface named `pia` (if not, replace
    path components with your preferred interface name).
@@ -325,7 +329,7 @@ VPN.
 
 1. Install the `pia-portforward` tool.
 
-       sudo env GOBIN=/usr/local/bin go install github.com/jdelkins/pia-tools/cmd/pia-portforward@latest
+       sudo env GOBIN=/usr/local/bin go install github.com/nebularg/pia-tools/cmd/pia-portforward@latest
 
 2. To do something with the forwarded port, such as telling a bittorrent
    client about it, set `PF_SCRIPT_DIR` in `/etc/pia.conf` to a

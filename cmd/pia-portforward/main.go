@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"github.com/alecthomas/kong"
-	"github.com/jdelkins/pia-tools/internal/pia"
+	"github.com/nebularg/pia-tools/internal/pia"
 )
 
 type CLI struct {
