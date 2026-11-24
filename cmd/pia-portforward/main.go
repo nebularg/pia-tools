@@ -26,7 +26,30 @@ type CLI struct {
 
 	ScriptDir string `short:"s" name:"script-dir" env:"PF_SCRIPT_DIR" type:"existingdir" help:"Directory of executables to run, in name order, after the port is bound, with tunnel and port forward details in PIA_* environment variables."`
 
+	RunScripts bool `name:"run-scripts" help:"Only run the scripts in --script-dir, reporting the port as changed, without contacting PIA or updating the cache."`
+	Port       *int `name:"port" help:"Port to give the scripts with --run-scripts, instead of the cached port."`
+
 	CacheDir string `short:"c" aliases:"cachedir" default:"/var/cache/pia" help:"Directory in which to store security-sensitive cache files."`
+}
+
+func (c *CLI) AfterApply() error {
+	if c.Port != nil {
+		if !c.RunScripts {
+			return errors.New("--port requires --run-scripts")
+		}
+		if *c.Port < 1 || *c.Port > 65535 {
+			return errors.New("--port must be between 1 and 65535")
+		}
+	}
+	if c.RunScripts {
+		if c.Refresh {
+			return errors.New("--run-scripts can't be used with --refresh")
+		}
+		if c.ScriptDir == "" {
+			return errors.New("--run-scripts requires --script-dir or PF_SCRIPT_DIR")
+		}
+	}
+	return nil
 }
 
 // scriptEnv returns the tunnel and port forward details as environment
@@ -266,9 +289,38 @@ func updateCache(cli *CLI) (tun *pia.Tunnel, prevPort int, failed []string) {
 	return tun, prevPort, failed
 }
 
+// forceScripts runs the scripts with the port given on the command line, or
+// the cached one, returning a description of each failure. The port is reported
+// as changed, with no previous port, so that scripts that act only on a change
+// will apply it. The cache is only read, and is replaced atomically, so the
+// cache lock isn't needed.
+func forceScripts(cli *CLI) []string {
+	tun, err := pia.ReadCache(cli.CacheDir, cli.IfName)
+	if err != nil {
+		log.Printf("Could not read cache: %v", err)
+		return []string{"cache"}
+	}
+	if cli.Port != nil {
+		tun.PFSig.Port = *cli.Port
+	}
+	if tun.PFSig.Port == 0 {
+		log.Print("There is no cached port; supply one with --port")
+		return []string{"cached port"}
+	}
+	fmt.Printf("Running scripts with port %d\n", tun.PFSig.Port)
+	return runScripts(cli.ScriptDir, tun, 0)
+}
+
 func main() {
 	var cli CLI
 	kong.Parse(&cli, kong.Name("pia-portforward"))
+
+	if cli.RunScripts {
+		if failed := forceScripts(&cli); len(failed) > 0 {
+			log.Fatalf("Failed: %s", strings.Join(failed, ", "))
+		}
+		return
+	}
 
 	// the cache is saved and unlocked before running scripts, so that a
 	// script that hangs can neither lose it nor block pia-setup-tunnel

@@ -506,6 +506,8 @@ This command must be executed after the tunnel is active.
 | `--if-name string`               | _n/a_                  | `pia`   | Interface name associated with the active PIA tunnel                    |
 | `--refresh`                      | _n/a_                  | _unset_ | Refresh the cached assignment; request a new one if missing or expired  |
 | `--script-dir path`, `-s path`   | PF_SCRIPT_DIR          | _none_  | Directory of executables to run after the port is bound (see below)     |
+| `--run-scripts`                  | _n/a_                  | _unset_ | Only run the scripts, reporting the port as changed (see below)         |
+| `--port int`                     | _n/a_                  | cached  | Port to give scripts with `--run-scripts`                               |
 
 #### Example Usage
 
@@ -570,6 +572,20 @@ longer one to refresh.
 
 ```sh
 pia-portforward --if-name pia --script-dir /usr/local/lib/pia-pf
+```
+
+__Force scripts to run.__ With `--run-scripts`, the scripts are run without
+contacting PIA or changing the cache, for example to retry after a script
+failed, or to reapply the port after restarting a client. They receive the
+cached port, or the one given with `--port`, with `PIA_PF_PORT_CHANGED` set to
+`1` and `PIA_PF_PORT_PREVIOUS` empty. Since the cache isn't changed, later runs
+still use the cached port and don't report it as changed, so a script that acts
+only on a change keeps a port given with `--port` until the forwarded port
+changes or you run `--run-scripts` again without `--port`.
+
+```sh
+pia-portforward --if-name pia --script-dir /usr/local/lib/pia-pf --run-scripts
+pia-portforward --if-name pia --script-dir /usr/local/lib/pia-pf --run-scripts --port 12345
 ```
 
 [systemd-networkd]: https://www.freedesktop.org/software/systemd/man/systemd.network.html
