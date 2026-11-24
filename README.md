@@ -184,6 +184,22 @@ it, but currently neither do.
        sudoedit /etc/systemd/network/pia.netdev.tmpl
        sudoedit /etc/systemd/network/pia.network.tmpl
 
+   The example templates send IPv4 traffic through the tunnel using policy
+   routing (table `1000` and rule priorities `800` to `1000`; change them if
+   they conflict with your setup). The `pia` user and `systemd-resolved` can
+   still use your physical interface's default route, so that the service can
+   reach PIA's API to replace a tunnel that has gone down. For this to work:
+
+    - Your physical interface needs a default route and working DNS servers,
+      and its `.network` file must direct PIA's domains to those servers:
+
+          [Network]
+          Domains=~privateinternetaccess.com ~piaservers.net
+
+    - Reverse path filtering must not be strict, or replies arriving on the
+      physical interface will be dropped. `net.ipv4.conf.all.rp_filter` and
+      `net.ipv4.conf.<interface>.rp_filter` should each be `0` or `2`.
+
 3. Create a service account under which to run the service, and a cache directory.
 
        sudo useradd --system --user-group --no-create-home --shell /usr/sbin/nologin pia
@@ -277,7 +293,9 @@ happen with IPv6 and DNS.
   [`pia.network.tmpl`](./systemd/network/pia.network.tmpl) adds routes to the
   (dynamically-retrieved) DNS servers, so they should work as long as your LAN
   subnet does not overlap with `10.0.0.242/31` (for example, if you are using a
-  broad `10.0.0.0/8` LAN).
+  broad `10.0.0.0/8` LAN). Lookups of PIA's own domains deliberately use your
+  physical interface's DNS servers, so that a tunnel that is down can be
+  replaced.
 
   ```console
   $ jq -r '.dns_servers[]' /var/cache/pia/pia.json

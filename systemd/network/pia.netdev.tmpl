@@ -11,6 +11,7 @@ Kind=wireguard
 
 [WireGuard]
 PrivateKey={{ .PrivateKey }}
+FirewallMark=0x8888
 
 {{ if $tun.DedicatedIP -}}
 # Dedicated IP {{ $tun.DedicatedIP.Ip }} ({{ $tun.DedicatedIP.Cn }}) in region

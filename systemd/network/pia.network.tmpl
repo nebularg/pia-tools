@@ -9,6 +9,10 @@ Name={{ $if }}
 
 [Network]
 Address={{ .PeerIp }}/32
+# prefer the tunnel's DNS servers unless another link has a more specific domain
+Domains=~.
+# PIA's DNS servers don't accept DNS over TLS, and the tunnel encrypts lookups
+DNSOverTLS=no
 {{- range .DnsServers }}
 DNS={{ . }}
 {{- end }}
@@ -30,3 +34,30 @@ Destination=0.0.0.0/0
 Gateway={{ $gw }}
 GatewayOnLink=true
 Scope=global
+Table=1000
+
+# let the service account and systemd-resolved reach the main table's default
+# route, so that PIA's API can be reached to replace a tunnel that has gone down
+[RoutingPolicyRule]
+User=pia
+Table=main
+Priority=800
+
+[RoutingPolicyRule]
+User=systemd-resolve
+Table=main
+Priority=800
+
+# use the main table for everything except its default route, so LAN routes and
+# the routes to PIA's DNS servers keep working
+[RoutingPolicyRule]
+Table=main
+SuppressPrefixLength=0
+Priority=900
+
+# send everything else, except WireGuard's own packets, through the tunnel
+[RoutingPolicyRule]
+FirewallMark=0x8888
+InvertRule=true
+Table=1000
+Priority=1000

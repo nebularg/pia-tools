@@ -50,10 +50,19 @@ Assumes:
         ...
 
 3. Edit the `/etc/systemd/network/*.tmpl` files to define how your tunnel will
-   be configured. The provided template files set a default route through the
-   tunnel, and add PIA's provided DNS servers to **systemd-resolved**. This may
-   or may not be what you want; if not, edit them. If you can't figure out the
-   template language, read up on go's `text/template` package.
+   be configured. The provided template files use policy routing to send IPv4
+   traffic through the tunnel, and add PIA's provided DNS servers to
+   **systemd-resolved**. This may or may not be what you want; if not, edit
+   them. If you can't figure out the template language, read up on go's
+   `text/template` package.
+
+   So that a tunnel that has gone down can be replaced, the `pia` user and
+   **systemd-resolved** can still use your physical interface's default route.
+   Add PIA's domains to that interface's `.network` file, and make sure that
+   its `rp_filter` is `0` or `2`:
+
+        [Network]
+        Domains=~privateinternetaccess.com ~piaservers.net
 
 4. If you wish, adjust the `.timer` files to change the timing of when the
    scripts are run.
@@ -76,10 +85,12 @@ Assumes:
    binary, the port forwarding configuration will fail harmlessly.
 
 8. If you want to get your tunnel up now, run the reset service by hand as
-   follows. This service first tears down the existing configuration (as it is
-   intended to reconfigure the tunnel with a completely new private key and,
-   hopefully, a different public ip address), but if the interface doesn't
-   already exist, the tear-down steps will fail harmlessly.
+   follows. This service requests a new configuration, then tears down the
+   existing interface and builds a new one (as it is intended to reconfigure
+   the tunnel with a completely new private key and, hopefully, a different
+   public ip address). If the request fails, the existing interface is left in
+   place. If the interface doesn't already exist, the tear-down steps will fail
+   harmlessly.
 
         $ systemctl start pia-reset-tunnel@wgpia0.service
 
