@@ -31,7 +31,8 @@ Assumes:
    `PIA_REGION` you can use the included `pia-listregions` utility to choose
    a region id with a low latency and the desired feature set, or, simply
    specify the special region "auto" to select the region with the lowest
-   latency (and also having wireguard and port forwarding).
+   latency (and also having wireguard and port forwarding). You can also give
+   a comma-separated list of region ids to use the one with the lowest latency.
 
    To use the `pia-listregions` tool, install then run it like this:
 

@@ -248,6 +248,7 @@ it, but currently neither do.
 
     - generates a new WireGuard keypair
     - if region is "auto", determine the closest port-forward capable region
+    - if several regions are configured, determine the closest of those
     - if a dedicated IP token is configured, looks up the dedicated IP and
       uses it instead of a region
     - registers the new WireGuard public key with PIA
@@ -415,7 +416,7 @@ everything else. Credentials may be provided via flags or environment variables:
 
 | Flag                         | Environment Var | Default          | Meaning                                                                                                             |
 |------------------------------|-----------------|------------------|---------------------------------------------------------------------------------------------------------------------|
-| `--region string`            | PIA_REGION      | `auto`           | PIA region identifier (e.g., us_chicago, us_texas)                                                                  |
+| `--region string,…`          | PIA_REGION      | `auto`           | PIA region identifier (e.g., us_chicago), or a comma-separated list to [choose from](#multiple-regions).            |
 | `--dip-token string`         | DIP_TOKEN       | _unset_          | PIA dedicated IP token. Connects to the dedicated IP instead of a region, so `--region` is ignored.                 |
 | `--username string`          | PIA_USERNAME    | _required_       | PIA account username                                                                                                |
 | `--password string`          | PIA_PASSWORD    | _required_       | PIA account password                                                                                                |
@@ -425,6 +426,14 @@ everything else. Credentials may be provided via flags or environment variables:
 | `--cache-dir`                | _n/a_           | `/var/cache/pia` | directory in which to save a json file with the tunnel parameters.                                                  |
 | `--wg-binary`                | _n/a_           | `wg`             | path to the `wg` binary from wireguard-tools (look in $PATH by default)                                             |
 | `--from-cache`               | _n/a_           | _unset_          | Skip accessing PIA's api, and just (re-)generate the networkd files from the json cache. Useful to debug templates. |
+
+#### Multiple Regions
+
+If `--region` lists more than one region, e.g. `ca_toronto,ca_vancouver`, the one
+with the lowest latency is used each time the tunnel is set up. Regions that
+don't support port forwarding are skipped, unless none of those listed do.
+Unknown regions are skipped with a warning. `auto` can't be combined with other
+regions.
 
 #### File Specification Format
 

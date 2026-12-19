@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"slices"
 	"strings"
 	"time"
 
@@ -15,14 +16,14 @@ import (
 type FileArgument map[string]string
 
 type CLI struct {
-	IfName    string `short:"i" aliases:"ifname" default:"pia" help:"Name of interface IF; default output/template paths derive from IF under /etc/systemd/network."`
-	Username  string `short:"u" env:"PIA_USERNAME" required:"" help:"PIA username (required; may also be set via PIA_USERNAME)."`
-	Password  string `short:"p" env:"PIA_PASSWORD" required:"" help:"PIA password (required; may also be set via PIA_PASSWORD)."`
-	Region    string `short:"r" env:"PIA_REGION" default:"auto" help:"PIA region id (or 'auto')."`
-	DIPToken  string `short:"d" env:"DIP_TOKEN" help:"PIA dedicated IP token; connects to the dedicated IP instead of a region."`
-	CacheDir  string `short:"c" aliases:"cachedir" default:"/var/cache/pia" help:"Path in which to store security-sensitive cache files."`
-	WGBinary  string `short:"b" default:"wg" help:"Path to the 'wg' binary from wireguard-tools."`
-	FromCache bool   `aliases:"cached" help:"Generate systemd-networkd files from the cached tunnel info."`
+	IfName    string   `short:"i" aliases:"ifname" default:"pia" help:"Name of interface IF; default output/template paths derive from IF under /etc/systemd/network."`
+	Username  string   `short:"u" env:"PIA_USERNAME" required:"" help:"PIA username (required; may also be set via PIA_USERNAME)."`
+	Password  string   `short:"p" env:"PIA_PASSWORD" required:"" help:"PIA password (required; may also be set via PIA_PASSWORD)."`
+	Region    []string `short:"r" env:"PIA_REGION" default:"auto" help:"PIA region id (or 'auto'). Given several, separated by commas, the one with the lowest latency is used."`
+	DIPToken  string   `short:"d" env:"DIP_TOKEN" help:"PIA dedicated IP token; connects to the dedicated IP instead of a region."`
+	CacheDir  string   `short:"c" aliases:"cachedir" default:"/var/cache/pia" help:"Path in which to store security-sensitive cache files."`
+	WGBinary  string   `short:"b" default:"wg" help:"Path to the 'wg' binary from wireguard-tools."`
+	FromCache bool     `aliases:"cached" help:"Generate systemd-networkd files from the cached tunnel info."`
 
 	// Comma-separated key/value spec parsed into a map by Kong.
 	// Example:
@@ -64,6 +65,25 @@ func (c *CLI) AfterApply(ctx *kong.Context) error {
 	return nil
 }
 
+// regionIDs cleans up the configured list of region ids, dropping blanks and
+// duplicates. It returns nil if the region should be chosen automatically.
+func regionIDs(configured []string) ([]string, error) {
+	var ids []string
+	for _, id := range configured {
+		id = strings.TrimSpace(id)
+		if id != "" && !slices.Contains(ids, id) {
+			ids = append(ids, id)
+		}
+	}
+	if slices.Contains(ids, "auto") {
+		if len(ids) > 1 {
+			return nil, errors.New("region \"auto\" cannot be combined with other regions")
+		}
+		return nil, nil
+	}
+	return ids, nil
+}
+
 func writeFiles(netdev, network FileArgument, tun *pia.Tunnel) {
 	if fs, err := fileops.Parse(netdev); err != nil {
 		log.Panicf("Invalid --netdev-file: %v", err)
@@ -92,6 +112,11 @@ func main() {
 		return
 	}
 
+	ids, err := regionIDs(cli.Region)
+	if err != nil && cli.DIPToken == "" {
+		log.Panicf("%v", err)
+	}
+
 	token, err := pia.NewToken(cli.Username, cli.Password)
 	if err != nil {
 		log.Panicf("Could not get token: %v", err)
@@ -111,7 +136,7 @@ func main() {
 		if !reg.PortForward {
 			fmt.Println("Warning: this dedicated IP does not support port forwarding")
 		}
-	} else if cli.Region == "auto" || cli.Region == "" {
+	} else if len(ids) == 0 {
 		regions, err := pia.RegionsWithLatency()
 		if err != nil {
 			log.Panicf("Could not enumerate regions: %v", err)
@@ -127,14 +152,20 @@ func main() {
 				break
 			}
 		}
-	}
-
-	// Get configured region details, if not "auto"
-	if reg == nil {
-		reg, err = pia.FindRegion(cli.Region)
+		if reg == nil {
+			log.Panicf("Could not find a region with port forwarding and WireGuard")
+		}
+	} else if len(ids) == 1 {
+		reg, err = pia.FindRegion(ids[0])
 		if err != nil {
 			log.Panicf("%v", err)
 		}
+	} else {
+		reg, err = pia.FindFastestRegion(ids)
+		if err != nil {
+			log.Panicf("%v", err)
+		}
+		fmt.Printf("Selected region %s (%s), having latency %d ms\n", reg.Id, reg.Name, reg.Latency.Milliseconds())
 	}
 
 	setupTunnel(&cli, reg, token, dip)

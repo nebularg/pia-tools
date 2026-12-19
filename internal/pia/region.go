@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 )
@@ -63,7 +64,13 @@ func RegionsWithLatency() ([]Region, error) {
 	if err != nil {
 		return nil, err
 	}
+	sortByLatency(regions)
+	return regions, nil
+}
 
+// sortByLatency measures the latency of each region and sorts them from best to
+// worst, with any unreachable regions last.
+func sortByLatency(regions []Region) {
 	// parallelize the connections, obviously, or we'll be here all day
 	var done sync.WaitGroup
 	for i := range regions {
@@ -86,7 +93,6 @@ func RegionsWithLatency() ([]Region, error) {
 		}
 		return regions[i].Latency < regions[j].Latency
 	})
-	return regions, nil
 }
 
 func Regions() ([]Region, error) {
@@ -130,4 +136,59 @@ func FindRegion(id string) (*Region, error) {
 		}
 	}
 	return nil, fmt.Errorf("Could not find region %s", id)
+}
+
+// FindFastestRegion returns the region with the lowest latency among those with
+// the given ids.
+func FindFastestRegion(ids []string) (*Region, error) {
+	regions, err := Regions()
+	if err != nil {
+		return nil, err
+	}
+	candidates, err := candidateRegions(regions, ids)
+	if err != nil {
+		return nil, err
+	}
+	sortByLatency(candidates)
+	r := &candidates[0]
+	if r.Latency == 0 {
+		fmt.Fprintf(os.Stderr, "Warning: no usable region is currently reachable; trying %s (%s)\n", r.Id, r.Name)
+	}
+	return r, nil
+}
+
+// candidateRegions returns the regions with the given ids, in that order,
+// leaving out any that are unknown or have no WireGuard server. Regions without
+// port forwarding are also left out, unless none of them support it.
+func candidateRegions(regions []Region, ids []string) ([]Region, error) {
+	byId := make(map[string]*Region, len(regions))
+	for i := range regions {
+		byId[regions[i].Id] = &regions[i]
+	}
+
+	var withPF, withoutPF []Region
+	for _, id := range ids {
+		r, ok := byId[id]
+		switch {
+		case !ok:
+			fmt.Fprintf(os.Stderr, "Warning: skipping region %s: not found\n", id)
+		case !r.HasWg():
+			fmt.Fprintf(os.Stderr, "Warning: skipping region %s (%s): no WireGuard server\n", r.Id, r.Name)
+		case r.PortForward:
+			withPF = append(withPF, *r)
+		default:
+			withoutPF = append(withoutPF, *r)
+		}
+	}
+
+	if len(withPF) == 0 {
+		if len(withoutPF) == 0 {
+			return nil, fmt.Errorf("None of the regions %s are usable", strings.Join(ids, ", "))
+		}
+		return withoutPF, nil
+	}
+	for _, r := range withoutPF {
+		fmt.Fprintf(os.Stderr, "Skipping region %s (%s): no port forwarding\n", r.Id, r.Name)
+	}
+	return withPF, nil
 }
