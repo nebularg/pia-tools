@@ -103,7 +103,7 @@ func sortByLatency(regions []Region, intf string) {
 // Regions downloads the list of regions, through the interface intf if it is not
 // empty.
 func Regions(intf string) ([]Region, error) {
-	const pia_url_servers = "https://serverlist.piaservers.net/vpninfo/servers/v6"
+	const pia_url_servers = "https://serverlist.piaservers.net/vpninfo/servers/v7"
 	client := httpClient
 	if intf != "" {
 		transport := http.DefaultTransport.(*http.Transport).Clone()
