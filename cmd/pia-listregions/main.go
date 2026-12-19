@@ -11,6 +11,8 @@ import (
 )
 
 type CLI struct {
+	IfName string `short:"i" aliases:"ifname" help:"Name of network interface to connect through (default: follow the system's routing)."`
+
 	PF    bool `name:"pf" short:"f" xor:"pf" help:"Only list regions that support port forwarding."`
 	NoPF  bool `name:"no-pf" short:"F" xor:"pf" help:"Only list regions that don't support port forwarding."`
 	Geo   bool `name:"geo" short:"g" xor:"geo" help:"Only list geolocated regions."`
@@ -21,7 +23,7 @@ func main() {
 	var cli CLI
 	kong.Parse(&cli, kong.Name("pia-listregions"))
 
-	regions, err := pia.RegionsWithLatency()
+	regions, err := pia.RegionsWithLatency(cli.IfName)
 	if err != nil {
 		log.Fatalf("%v", err)
 	}

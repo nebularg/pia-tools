@@ -43,15 +43,18 @@ func (self *Region) HasWg() bool {
 
 // setLatency sets Latency to the time taken to open a TCP connection to the
 // region's meta server, as PIA's manual-connections scripts measure it, or to 0
-// if the server could not be reached within a second.
-func (self *Region) setLatency() {
+// if the server could not be reached within a second. If intf is not empty, the
+// connection is made through that interface.
+func (self *Region) setLatency(intf string) {
 	self.Latency = time.Duration(0)
 	meta := self.MetaServer()
 	if meta == nil {
 		return
 	}
+	d := newDialer(intf)
+	d.Timeout = 1 * time.Second
 	start := time.Now()
-	conn, err := net.DialTimeout("tcp", net.JoinHostPort(meta.Ip, "443"), 1*time.Second)
+	conn, err := d.Dial("tcp", net.JoinHostPort(meta.Ip, "443"))
 	if err != nil {
 		return
 	}
@@ -59,25 +62,27 @@ func (self *Region) setLatency() {
 	conn.Close()
 }
 
-func RegionsWithLatency() ([]Region, error) {
-	regions, err := Regions()
+// RegionsWithLatency returns all regions, sorted from lowest to highest latency.
+// If intf is not empty, connections are made through that interface.
+func RegionsWithLatency(intf string) ([]Region, error) {
+	regions, err := Regions(intf)
 	if err != nil {
 		return nil, err
 	}
-	sortByLatency(regions)
+	sortByLatency(regions, intf)
 	return regions, nil
 }
 
 // sortByLatency measures the latency of each region and sorts them from best to
 // worst, with any unreachable regions last.
-func sortByLatency(regions []Region) {
+func sortByLatency(regions []Region, intf string) {
 	// parallelize the connections, obviously, or we'll be here all day
 	var done sync.WaitGroup
 	for i := range regions {
 		r := &regions[i]
 		done.Add(1)
 		go func(done *sync.WaitGroup) {
-			r.setLatency()
+			r.setLatency(intf)
 			done.Done()
 		}(&done)
 	}
@@ -95,9 +100,17 @@ func sortByLatency(regions []Region) {
 	})
 }
 
-func Regions() ([]Region, error) {
+// Regions downloads the list of regions, through the interface intf if it is not
+// empty.
+func Regions(intf string) ([]Region, error) {
 	const pia_url_servers = "https://serverlist.piaservers.net/vpninfo/servers/v6"
-	resp, err := httpClient.Get(pia_url_servers)
+	client := httpClient
+	if intf != "" {
+		transport := http.DefaultTransport.(*http.Transport).Clone()
+		transport.DialContext = newDialer(intf).DialContext
+		client = &http.Client{Timeout: requestTimeout, Transport: transport}
+	}
+	resp, err := client.Get(pia_url_servers)
 	if err != nil {
 		return nil, err
 	}
@@ -118,7 +131,7 @@ func Regions() ([]Region, error) {
 }
 
 func FindRegion(id string) (*Region, error) {
-	regions, err := Regions()
+	regions, err := Regions("")
 	if err != nil {
 		return nil, err
 	}
@@ -128,7 +141,7 @@ func FindRegion(id string) (*Region, error) {
 			if r.WgServer() == nil {
 				return nil, fmt.Errorf("Region %s (%s) was found but does not have a WireGuard server", r.Id, r.Name)
 			}
-			r.setLatency()
+			r.setLatency("")
 			if r.Latency == 0 {
 				fmt.Fprintf(os.Stderr, "Warning: region %s (%s) is not currently reachable\n", r.Id, r.Name)
 			}
@@ -141,7 +154,7 @@ func FindRegion(id string) (*Region, error) {
 // FindFastestRegion returns the region with the lowest latency among those with
 // the given ids.
 func FindFastestRegion(ids []string) (*Region, error) {
-	regions, err := Regions()
+	regions, err := Regions("")
 	if err != nil {
 		return nil, err
 	}
@@ -149,7 +162,7 @@ func FindFastestRegion(ids []string) (*Region, error) {
 	if err != nil {
 		return nil, err
 	}
-	sortByLatency(candidates)
+	sortByLatency(candidates, "")
 	r := &candidates[0]
 	if r.Latency == 0 {
 		fmt.Fprintf(os.Stderr, "Warning: no usable region is currently reachable; trying %s (%s)\n", r.Id, r.Name)

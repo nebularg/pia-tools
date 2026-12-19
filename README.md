@@ -386,6 +386,12 @@ regions][geo], whose servers are in another country but use IP addresses
 registered to the one they are named for. `--no-pf` (`-F`) and `--no-geo`
 (`-G`) invert these, listing only regions without the feature.
 
+Latency is measured over whichever route the system would normally use. To
+measure it over a particular network interface instead, e.g. to bypass a tunnel
+that is already up, use `--if-name eth0` (or `-i eth0`). The region list is
+also downloaded through that interface, but DNS lookups are not. This may need
+root on kernels older than 5.7.
+
 ### pia-setup-tunnel
 
 #### Description

@@ -137,7 +137,7 @@ func main() {
 			fmt.Println("Warning: this dedicated IP does not support port forwarding")
 		}
 	} else if len(ids) == 0 {
-		regions, err := pia.RegionsWithLatency()
+		regions, err := pia.RegionsWithLatency("")
 		if err != nil {
 			log.Panicf("Could not enumerate regions: %v", err)
 		}
