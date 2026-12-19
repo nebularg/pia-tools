@@ -84,42 +84,48 @@ func regionIDs(configured []string) ([]string, error) {
 	return ids, nil
 }
 
-func writeFiles(netdev, network FileArgument, tun *pia.Tunnel) {
+func writeFiles(netdev, network FileArgument, tun *pia.Tunnel) error {
 	if fs, err := fileops.Parse(netdev); err != nil {
-		log.Panicf("Invalid --netdev-file: %v", err)
+		return fmt.Errorf("Invalid --netdev-file: %w", err)
 	} else if err := fs.Generate(tun); err != nil {
-		log.Panicf("Could not generate netdev file: %v", err)
+		return fmt.Errorf("Could not generate netdev file: %w", err)
 	}
 	if fs, err := fileops.Parse(network); err != nil {
-		log.Panicf("Invalid --network-file: %v", err)
+		return fmt.Errorf("Invalid --network-file: %w", err)
 	} else if err := fs.Generate(tun); err != nil {
-		log.Panicf("Could not generate network file: %v", err)
+		return fmt.Errorf("Could not generate network file: %w", err)
 	}
+	return nil
 }
 
 func main() {
 	var cli CLI
 	kong.Parse(&cli, kong.Name("pia-setup-tunnel"))
 
+	if err := run(&cli); err != nil {
+		log.Fatalf("%v", err)
+	}
+}
+
+func run(cli *CLI) error {
 	// If directed to use cached info, just read the cache and write the files
 	if cli.FromCache {
 		// grab the cached tunnel info
 		tun, err := pia.ReadCache(cli.CacheDir, cli.IfName)
 		if err != nil {
-			log.Panicf("Could not read cache: %v", err)
+			return fmt.Errorf("Could not read cache: %w", err)
 		}
-		writeFiles(cli.NetdevFile, cli.NetworkFile, tun)
-		return
+		return writeFiles(cli.NetdevFile, cli.NetworkFile, tun)
 	}
 
 	ids, err := regionIDs(cli.Region)
 	if err != nil && cli.DIPToken == "" {
-		log.Panicf("%v", err)
+		return err
 	}
 
 	token, err := pia.NewToken(cli.Username, cli.Password)
 	if err != nil {
-		log.Panicf("Could not get token: %v", err)
+		return fmt.Errorf("Could not get token: %w", err)
 	}
 
 	// Use the dedicated IP if given, otherwise find the "best" reg_id if
@@ -129,7 +135,7 @@ func main() {
 	if cli.DIPToken != "" {
 		dip, err = pia.FindDedicatedIP(token, cli.DIPToken)
 		if err != nil {
-			log.Panicf("%v", err)
+			return err
 		}
 		reg = dip.Region()
 		fmt.Printf("Using dedicated IP %s (%s), valid until %s\n", dip.Ip, dip.Cn, dip.Expiry.Format(time.DateTime))
@@ -139,7 +145,7 @@ func main() {
 	} else if len(ids) == 0 {
 		regions, err := pia.RegionsWithLatency("")
 		if err != nil {
-			log.Panicf("Could not enumerate regions: %v", err)
+			return fmt.Errorf("Could not enumerate regions: %w", err)
 		}
 		// region list should be sorted by latency from best to worst, so we
 		// just need to find the first one in the list that has both port
@@ -153,60 +159,66 @@ func main() {
 			}
 		}
 		if reg == nil {
-			log.Panicf("Could not find a region with port forwarding and WireGuard")
+			return errors.New("Could not find a region with port forwarding and WireGuard")
 		}
 	} else if len(ids) == 1 {
 		reg, err = pia.FindRegion(ids[0])
 		if err != nil {
-			log.Panicf("%v", err)
+			return err
 		}
 	} else {
 		reg, err = pia.FindFastestRegion(ids)
 		if err != nil {
-			log.Panicf("%v", err)
+			return err
 		}
 		fmt.Printf("Selected region %s (%s), having latency %d ms\n", reg.Id, reg.Name, reg.Latency.Milliseconds())
 	}
 
-	setupTunnel(&cli, reg, token, dip)
+	return setupTunnel(cli, reg, token, dip)
 }
 
-func setupTunnel(cli *CLI, reg *pia.Region, token pia.Token, dip *pia.DedicatedIP) {
+func setupTunnel(cli *CLI, reg *pia.Region, token pia.Token, dip *pia.DedicatedIP) error {
 	// Create a Tunnel struct and populate it with fresh WG keys, the access
 	// token, and the dedicated IP, if any
 	tun := pia.NewTunnel(reg, cli.IfName)
 	tun.Token = token
 	tun.DedicatedIP = dip
 	if err := genKeypair(tun, cli.WGBinary); err != nil {
-		log.Panicf("Could not generate keypair: %v", err)
+		return fmt.Errorf("Could not generate keypair: %w", err)
 	}
 
 	// Register the WG keys to our account (identified by access token) or
 	// dedicated IP
 	if err := tun.Activate(); err != nil {
-		log.Panicf("Could not register public key: %v", err)
+		return fmt.Errorf("Could not register public key: %w", err)
 	}
 
 	// Finally, populate the templates
-	writeFiles(cli.NetdevFile, cli.NetworkFile, tun)
+	if err := writeFiles(cli.NetdevFile, cli.NetworkFile, tun); err != nil {
+		return err
+	}
 
 	// Only replace the cached tunnel once setup has succeeded, so that a
 	// failure doesn't wipe out a working configuration
-	saveCache(cli.CacheDir, tun)
+	if err := saveCache(cli.CacheDir, tun); err != nil {
+		return err
+	}
 
 	fmt.Println(tun.Status)
+	return nil
 }
 
 // saveCache saves the tunnel to the cache, under the cache lock, so that it
 // can't be overwritten by a pia-portforward run that read the previous one.
 // Nothing here reads the cache, so the lock is needed only while saving.
-func saveCache(cacheDir string, tun *pia.Tunnel) {
+func saveCache(cacheDir string, tun *pia.Tunnel) error {
 	lock, err := pia.LockCache(cacheDir, tun.Interface)
 	if err != nil {
-		log.Panicf("Could not lock cache: %v", err)
+		return fmt.Errorf("Could not lock cache: %w", err)
 	}
 	defer lock.Close()
 	if err := tun.SaveCache(cacheDir); err != nil {
-		log.Panicf("Could not save cache: %v", err)
+		return fmt.Errorf("Could not save cache: %w", err)
 	}
+	return nil
 }

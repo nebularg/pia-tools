@@ -72,17 +72,11 @@ func TestSetupTunnelDoesNotSaveCacheOnFailure(t *testing.T) {
 				CacheDir: cacheDir,
 				WGBinary: filepath.Join(cacheDir, "missing-wg"),
 			}
-			func() {
-				defer func() {
-					failure := recover()
-					if failure == nil {
-						t.Error("expected setup to fail")
-					} else if !strings.Contains(fmt.Sprint(failure), "Could not generate keypair") {
-						t.Errorf("unexpected setup failure: %v", failure)
-					}
-				}()
-				setupTunnel(cli, &pia.Region{}, pia.Token{}, nil)
-			}()
+			if err := setupTunnel(cli, &pia.Region{}, pia.Token{}, nil); err == nil {
+				t.Error("expected setup to fail")
+			} else if !strings.Contains(err.Error(), "Could not generate keypair") {
+				t.Errorf("unexpected setup failure: %v", err)
+			}
 
 			got, err := os.ReadFile(cachePath)
 			if !existingCache {
