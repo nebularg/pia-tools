@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -290,25 +291,40 @@ func updateCache(cli *CLI) (tun *pia.Tunnel, prevPort int, failed []string) {
 }
 
 // forceScripts runs the scripts with the port given on the command line, or
-// the cached one, returning a description of each failure. The port is reported
-// as changed, with no previous port, so that scripts that act only on a change
-// will apply it. The cache is only read, and is replaced atomically, so the
-// cache lock isn't needed.
-func forceScripts(cli *CLI) []string {
+// the cached one, returning a description of each failure, with those from the
+// scripts themselves in scriptsFailed. The port is reported as changed, with no
+// previous port, so that scripts that act only on a change will apply it. The
+// cache is only read, and is replaced atomically, so the cache lock isn't
+// needed.
+func forceScripts(cli *CLI) (failed, scriptsFailed []string) {
 	tun, err := pia.ReadCache(cli.CacheDir, cli.IfName)
 	if err != nil {
 		log.Printf("Could not read cache: %v", err)
-		return []string{"cache"}
+		return []string{"cache"}, nil
 	}
 	if cli.Port != nil {
 		tun.PFSig.Port = *cli.Port
 	}
 	if tun.PFSig.Port == 0 {
 		log.Print("There is no cached port; supply one with --port")
-		return []string{"cached port"}
+		return []string{"cached port"}, nil
 	}
 	fmt.Printf("Running scripts with port %d\n", tun.PFSig.Port)
-	return runScripts(cli.ScriptDir, tun, 0)
+	return nil, runScripts(cli.ScriptDir, tun, 0)
+}
+
+// exitIfFailed exits with status 1 if there were any failures, or 2 if it was
+// only scripts that failed.
+func exitIfFailed(failed, scriptsFailed []string) {
+	all := slices.Concat(failed, scriptsFailed)
+	if len(all) == 0 {
+		return
+	}
+	log.Printf("Failed: %s", strings.Join(all, ", "))
+	if len(failed) > 0 {
+		os.Exit(1)
+	}
+	os.Exit(2)
 }
 
 func main() {
@@ -316,9 +332,7 @@ func main() {
 	kong.Parse(&cli, kong.Name("pia-portforward"))
 
 	if cli.RunScripts {
-		if failed := forceScripts(&cli); len(failed) > 0 {
-			log.Fatalf("Failed: %s", strings.Join(failed, ", "))
-		}
+		exitIfFailed(forceScripts(&cli))
 		return
 	}
 
@@ -329,11 +343,10 @@ func main() {
 	fmt.Printf("%s: %s (Port = %d)\n", tun.Status, tun.Message, tun.PFSig.Port)
 
 	// run user scripts
+	var scriptsFailed []string
 	if cli.ScriptDir != "" {
-		failed = append(failed, runScripts(cli.ScriptDir, tun, prevPort)...)
+		scriptsFailed = runScripts(cli.ScriptDir, tun, prevPort)
 	}
 
-	if len(failed) > 0 {
-		log.Fatalf("Failed: %s", strings.Join(failed, ", "))
-	}
+	exitIfFailed(failed, scriptsFailed)
 }

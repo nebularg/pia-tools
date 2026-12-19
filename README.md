@@ -585,9 +585,10 @@ are run. The following environment variables are set for scripts:
 
 If a script fails to run or exits with a non-zero status, the failure is logged
 and `pia-portforward` carries on with the remaining scripts. Once they have all
-run, `pia-portforward` exits with a non-zero status if port forwarding or any
-script failed. After a failure, `--refresh` requests a new port, as there is no
-longer one to refresh.
+run, `pia-portforward` exits with status 2 if only scripts failed, including if
+the script directory couldn't be used, or status 1 if port forwarding or the
+cache failed. After a port forwarding failure, `--refresh` requests a new port,
+as there is no longer one to refresh.
 
 ```sh
 pia-portforward --if-name pia --script-dir /usr/local/lib/pia-pf
