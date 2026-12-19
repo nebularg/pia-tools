@@ -1,8 +1,8 @@
 # pia-tools
 
-> **Note:** This is a fork of
-> [jdelkins/pia-tools](https://github.com/jdelkins/pia-tools). Most of the
-> changes made in this fork were developed with AI assistance.
+> **Note:** This is a fork of [jdelkins/pia-tools](https://github.com/jdelkins/pia-tools).
+> Most of the changes made in this fork were developed with AI assistance for my
+> personal use.
 
 A suite of tools for establishing a [WireGuard][wireguard] tunnel to [Private
 Internet Access][PIA] on Linux using [systemd-networkd][], based on [PIA’s REST
